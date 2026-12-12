@@ -104,18 +104,22 @@ export default function GuestReviews({ mapsProfileUrl }: { mapsProfileUrl: strin
           <div className="relative mt-8 overflow-hidden" onFocusCapture={() => { pausedRef.current = true }} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) pausedRef.current = false }}>
             <div ref={trackRef} className="flex w-max gap-4 will-change-transform" aria-label="Google guest reviews" aria-live="off">
               {reviewGroups.map((group, groupIndex) => <div key={groupIndex} aria-hidden={groupIndex === 1} className="flex shrink-0 gap-4">
-                {group.map(review => <article key={`${groupIndex}-${review.id}`} className="flex h-[300px] w-[min(82vw,370px)] flex-col rounded-2xl border border-black/5 bg-white p-5 shadow-sm sm:w-[370px]">
+              {group.map(review => <article key={`${groupIndex}-${review.id}`} className="flex h-[340px] w-[min(82vw,370px)] flex-col rounded-2xl border border-black/5 bg-white p-5 shadow-sm sm:w-[370px]">
                   <div className="flex items-center justify-between gap-3"><Stars rating={review.rating} /><span className="text-[11px] text-navy-400">{review.published}</span></div>
-                  <p className="mt-4 h-32 shrink-0 overflow-y-auto overscroll-contain whitespace-pre-line pr-2 text-sm leading-7 text-navy-700">“{review.text}”</p>
-                  <div className="mt-5 flex items-center justify-between gap-2 border-t border-black/5 pt-4 text-xs">
-                    {review.authorUrl ? <a href={review.authorUrl} target="_blank" rel="noopener noreferrer" tabIndex={groupIndex === 1 ? -1 : undefined} className="font-semibold text-navy-800 hover:underline">{review.author}</a> : <span className="font-semibold text-navy-800">{review.author}</span>}
+                  <p className="mt-4 min-h-20 flex-1 overflow-y-auto overscroll-contain whitespace-pre-line pr-2 text-sm leading-7 text-navy-700">{review.text ? `“${review.text}”` : 'This review has no written comment.'}</p>
+                  {review.ownerReply && <div className="mt-3 max-h-24 shrink-0 overflow-y-auto rounded-lg bg-cream-100 px-3 py-2.5 text-xs text-navy-600"><div className="flex items-center justify-between gap-2"><b className="text-navy-800">Response from the owner</b>{review.ownerReplyPublished && <span className="text-[10px] text-navy-400">{review.ownerReplyPublished}</span>}</div><p className="mt-1 whitespace-pre-line leading-5">{review.ownerReply}</p></div>}
+                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-black/5 pt-3 text-xs">
+                    <div className="flex min-w-0 items-center gap-2">
+                      {review.photoUrl ? <img src={review.photoUrl} alt="" loading="lazy" className="h-8 w-8 shrink-0 rounded-full object-cover" /> : <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-cream-100 font-semibold text-navy-600">{review.author.trim().charAt(0).toUpperCase() || 'G'}</span>}
+                      {review.authorUrl ? <a href={review.authorUrl} target="_blank" rel="noopener noreferrer" tabIndex={groupIndex === 1 ? -1 : undefined} className="truncate font-semibold text-navy-800 hover:underline">{review.author}</a> : <span className="truncate font-semibold text-navy-800">{review.author}</span>}
+                    </div>
                     <a href={review.googleMapsUri} target="_blank" rel="noopener noreferrer" tabIndex={groupIndex === 1 ? -1 : undefined} className="inline-flex shrink-0 items-center gap-1 text-navy-500 hover:text-navy-900">View on Google <ExternalLink size={12} /></a>
                   </div>
                 </article>)}
               </div>)}
             </div>
           </div>
-          <p className="mt-4 text-[11px] text-navy-400">Google reviews shown here are ordered by relevance. Google checks reviews for policy violations; reviews are not individually verified by Google.</p>
+          <p className="mt-4 text-[11px] text-navy-400">Google reviews shown here are ordered by most recently updated.</p>
         </> : <div className="mt-8 rounded-2xl border border-black/5 bg-white p-6 text-sm text-navy-500">
           <p>{loaded ? data ? 'There are no Google review excerpts available to display right now.' : 'Google reviews could not be loaded right now.' : 'Loading Google reviews…'}</p>
           <div className="mt-3 flex flex-wrap items-center gap-4">

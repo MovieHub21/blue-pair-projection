@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { CalendarDays, Loader2 } from 'lucide-react'
 import { addDaysISO, todayISO } from '../../lib/format'
-import type { Room } from '../../data/mock'
+import type { Room, RoomType } from '../../data/mock'
 import { onAvailabilityChange } from '../../lib/availabilityRealtime'
 
 const COLORS: Record<string, string> = {
@@ -30,18 +30,64 @@ const LABELS: Record<string, string> = {
   available_soon: 'Available Soon',
 }
 
+function getFloorHeading(floor: string) {
+  const value = floor.trim()
+  if (!value) return 'Floor not set'
+  if (/ground/i.test(value)) return 'Ground Floor'
+
+  const number = value.match(/\d+/)?.[0]
+  if (!number) return /floor/i.test(value) ? value : `${value} Floor`
+
+  const n = Number(number)
+  const suffix = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] || 'th'
+  return `${n}${suffix} Floor`
+}
+
+function getFloorGroupKey(floor: string) {
+  if (/ground/i.test(floor)) return 'ground'
+  const number = floor.match(/\d+/)?.[0]
+  return number ? `floor-${Number(number)}` : `other-${floor.trim().toLowerCase()}`
+}
+
+function getFloorOrder(key: string) {
+  if (key === 'ground') return -1
+  const number = key.match(/^floor-(\d+)$/)?.[1]
+  return number ? Number(number) : Number.MAX_SAFE_INTEGER
+}
+
 export default function AvailabilityGrid({
   rooms,
+  roomTypes = [],
   onSelect,
   onDateChange,
 }: {
   rooms: Room[]
+  roomTypes?: RoomType[]
   onSelect?: (roomId: string) => void
   onDateChange?: (date: string) => void
 }) {
   const [date, setDate] = useState(todayISO())
   const [live, setLive] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(false)
+  const [selectedRoomTypeId, setSelectedRoomTypeId] = useState('all')
+  const filteredRooms = selectedRoomTypeId === 'all'
+    ? rooms
+    : rooms.filter((room) => room.roomTypeId === selectedRoomTypeId)
+  const floorGroups = filteredRooms.reduce<{ key: string; heading: string; rooms: Room[] }[]>((groups, room) => {
+    const floor = String(room.floor || '').trim()
+    const key = getFloorGroupKey(floor)
+    let group = groups.find((item) => item.key === key)
+    if (!group) {
+      group = { key, heading: getFloorHeading(floor), rooms: [] }
+      groups.push(group)
+    }
+    group.rooms.push(room)
+    return groups
+  }, []).sort((a, b) => getFloorOrder(a.key) - getFloorOrder(b.key) || a.heading.localeCompare(b.heading))
+
+  floorGroups.forEach((group) => group.rooms.sort((a, b) =>
+    a.roomNumber.localeCompare(b.roomNumber, undefined, { numeric: true, sensitivity: 'base' }),
+  ))
 
   useEffect(() => {
     onDateChange?.(date)
@@ -186,27 +232,60 @@ export default function AvailabilityGrid({
         )}
       </div>
 
-      <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2.5">
-        {rooms.map((room) => {
-          const state = live[room.id] || (loading ? 'checking' : room.status)
+      {roomTypes.length > 0 && <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-5">
+        <div className="w-full sm:max-w-xs">
+          <label htmlFor="availability-room-type" className="field-label">Filter by room type</label>
+          <select
+            id="availability-room-type"
+            value={selectedRoomTypeId}
+            onChange={(event) => setSelectedRoomTypeId(event.target.value)}
+            className="field-input mt-1"
+          >
+            <option value="all">All room types</option>
+            {roomTypes.map((roomType) => (
+              <option key={roomType.id} value={roomType.id}>{roomType.name}</option>
+            ))}
+          </select>
+        </div>
+        <span className="text-xs text-navy-400">Showing {filteredRooms.length} room{filteredRooms.length === 1 ? '' : 's'}</span>
+      </div>}
 
-          return (
-            <button
-              key={room.id}
-              onClick={() => onSelect?.(room.id)}
-              title={`Room ${room.roomNumber} · ${LABELS[state] || state}`}
-              className={
-                'aspect-square rounded-md flex flex-col items-center justify-center text-white font-bold text-xs gap-0.5 hover:brightness-110 transition ' +
-                (COLORS[state] || COLORS.available)
-              }
-            >
-              <span>{room.roomNumber}</span>
-              <span className="text-[8px] font-medium opacity-80">
-                {LABELS[state] || state}
-              </span>
-            </button>
-          )
-        })}
+      <div className="space-y-4">
+        {floorGroups.map((group) => (
+          <section key={group.key} className="rounded-lg border border-black/[.06] bg-white p-3 sm:p-4">
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <h3 className="text-sm font-semibold text-navy-900">{group.heading}</h3>
+              <span className="text-[11px] text-navy-400">{group.rooms.length} room{group.rooms.length === 1 ? '' : 's'}</span>
+            </div>
+            <div className="grid grid-cols-3 min-[420px]:grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2.5">
+              {group.rooms.map((room) => {
+                const state = live[room.id] || (loading ? 'checking' : room.status)
+
+                return (
+                  <button
+                    key={room.id}
+                    onClick={() => onSelect?.(room.id)}
+                    title={`Room ${room.roomNumber} · ${LABELS[state] || state}`}
+                    className={
+                      'aspect-square rounded-md flex flex-col items-center justify-center text-white font-bold text-xs gap-0.5 hover:brightness-110 transition ' +
+                      (COLORS[state] || COLORS.available)
+                    }
+                  >
+                    <span>{room.roomNumber}</span>
+                    <span className="text-[8px] font-medium opacity-80">
+                      {LABELS[state] || state}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+        ))}
+        {filteredRooms.length === 0 && (
+          <p className="rounded-lg border border-dashed border-black/10 px-4 py-8 text-center text-sm text-navy-400">
+            No rooms in this room type yet.
+          </p>
+        )}
       </div>
 
       <p className="text-[10px] text-navy-400 mt-4">

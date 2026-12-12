@@ -86,12 +86,13 @@ export default function RoomManagement(){
     setBusy(true);setMessage(null)
     const {error}=await supabase.from('room_types').delete().eq('id',t.id)
     setBusy(false)
-    if(error){setMessage(`Could not delete ${t.name}. ${error.message}. If it has booking history, disable it instead to preserve those records.`);throw error}
+    if(error){setMessage(`Could not delete ${t.name}. ${error.message}`);throw error}
     if(open===t.id)setOpen(null)
     await load()
   }
 
   async function deleteUnit(r:Unit){
+    setMessage(null)
     const {error}=await supabase.from('rooms').delete().eq('id',r.id)
     if(error){setMessage(`Could not delete room ${r.room_number}. ${error.message}`);throw error}
     await load()
@@ -115,9 +116,11 @@ export default function RoomManagement(){
   }
 
   const targetName = deleteTarget?.kind === 'type' ? deleteTarget.item.name : deleteTarget?.item.name
-  const targetDescription = deleteTarget?.kind === 'type'
-    ? deleteTarget.childCount ? `This will also remove ${deleteTarget.childCount} physical room${deleteTarget.childCount === 1 ? '' : 's'}. This action cannot be undone.` : 'This room type will be permanently removed.'
-    : 'This physical room will be permanently removed from the room inventory.'
+  const targetDescription = message && deleteTarget?.kind === 'unit'
+    ? message
+    : deleteTarget?.kind === 'type'
+      ? deleteTarget.childCount ? `This will also permanently remove ${deleteTarget.childCount} physical room${deleteTarget.childCount === 1 ? '' : 's'}, their linked bookings, and related records. This cannot be undone.` : 'This room type will be permanently removed.'
+      : 'This will permanently remove the physical room, its linked bookings, and related records. This cannot be undone.'
 
   return <div className="max-w-6xl">
     <div className="flex items-start justify-between gap-4 mb-8"><div><h1 className="text-2xl font-semibold">Room Management</h1><p className="text-sm text-navy-400 mt-1">Each room type is its own category. Create Standard, Deluxe, Presidential, Penthouse or any other type, then add the physical rooms underneath it.</p></div><button className="btn-primary btn-sm" onClick={startCreateType}><Plus size={14}/>New room type</button></div>
@@ -136,7 +139,7 @@ export default function RoomManagement(){
             {housekeeping&&<div className="mt-2 rounded-lg bg-cream-50 p-2"><div className="text-xs font-semibold">Cleaning · {housekeeping.status.replace('_',' ')}</div><div className="text-[11px] text-navy-500">{housekeeping.assigned_to&&housekeeping.assigned_to!=='Unassigned'?`Cleaner: ${housekeeping.assigned_to}`:'Waiting for cleaner'}</div></div>}
             {maintenance&&<div className="mt-2 rounded-lg bg-amber-50 p-2"><div className="text-xs font-semibold">Maintenance · {maintenance.status.replace('_',' ')}</div><div className="text-[11px] text-navy-500">{maintenance.assigned_to&&maintenance.assigned_to!=='Unassigned'?`Technician: ${maintenance.assigned_to}`:'Waiting for technician'}</div></div>}
           </div>
-          <div className="flex items-center gap-0.5"><button title="Edit room" className="p-1.5 rounded-lg hover:bg-cream-100" onClick={()=>startEditUnit(t.id,r)}><Pencil size={13}/></button><button title="Delete room" className="p-1.5 rounded-lg hover:bg-red-50 text-red-600" onClick={()=>setDeleteTarget({kind:'unit',item:r})}><Trash2 size={13}/></button></div>
+          <div className="flex items-center gap-0.5"><button title="Edit room" className="p-1.5 rounded-lg hover:bg-cream-100" onClick={()=>startEditUnit(t.id,r)}><Pencil size={13}/></button><button title="Delete room" className="p-1.5 rounded-lg hover:bg-red-50 text-red-600" onClick={()=>{setMessage(null);setDeleteTarget({kind:'unit',item:r})}}><Trash2 size={13}/></button></div>
         </div>
       })}</div><button className="btn-outline btn-sm mt-4" onClick={()=>startAddUnit(t.id)}><Plus size={13}/>Add room to {t.name}</button></div>}
     </section>})}</div>

@@ -112,7 +112,7 @@ export default function RoomAvailability() {
       )}
 
       <div className="card p-6">
-        <AvailabilityGrid rooms={rooms} onSelect={setActiveId} onDateChange={handleDateChange} />
+        <AvailabilityGrid rooms={rooms} roomTypes={roomTypes} onSelect={setActiveId} onDateChange={handleDateChange} />
       </div>
 
       <Modal

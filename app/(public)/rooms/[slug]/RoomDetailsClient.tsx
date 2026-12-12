@@ -18,6 +18,31 @@ function initialGuestStatus(unit: Unit): AvailabilityUnit['guest_status'] {
  return unit.status === 'available_soon' ? 'availableSoon' : 'available'
 }
 
+function getFloorKey(floor?: string) {
+ const value=String(floor||'').trim()
+ if(/ground/i.test(value))return 'ground'
+ const number=value.match(/\d+/)?.[0]
+ return number?`floor-${Number(number)}`:`other-${value.toLowerCase()||'unknown'}`
+}
+
+function getFloorOrder(floor?: string) {
+ const key=getFloorKey(floor)
+ if(key==='ground')return -1
+ const number=key.match(/^floor-(\d+)$/)?.[1]
+ return number?Number(number):Number.MAX_SAFE_INTEGER
+}
+
+function formatFloor(floor?: string) {
+ const value=String(floor||'').trim()
+ if(!value)return 'Floor not set'
+ if(/ground/i.test(value))return 'Ground Floor'
+ const number=value.match(/\d+/)?.[0]
+ if(!number)return /floor/i.test(value)?value:`${value} Floor`
+ const n=Number(number)
+ const suffix=n%100>=11&&n%100<=13?'th':({1:'st',2:'nd',3:'rd'} as Record<number,string>)[n%10]||'th'
+ return `${n}${suffix} Floor`
+}
+
 export default function RoomDetailsClient({room,units,others,availability}:{room:RoomType;units:Unit[];others:RoomType[];availability:Record<string,number>}){
  const params=useSearchParams()
  const [checkIn,setCheckIn]=useState(params.get('checkin')||todayISO()); const [checkOut,setCheckOut]=useState(params.get('checkout')||addDaysISO(2)); const [liveUnits,setLiveUnits]=useState<AvailabilityUnit[]>(() => units.map(u => ({...u,guest_status:initialGuestStatus(u)}))); const [checking,setChecking]=useState(false)
@@ -35,6 +60,18 @@ const [mobileRoomIndex, setMobileRoomIndex] = useState(0);
  },[checkIn,checkOut,room.id])
 
  const availableCount=liveUnits.length
+ const onePerFloor:AvailabilityUnit[]=[]
+ const seenFloors=new Set<string>()
+ const floorSortedUnits=[...liveUnits].sort((a,b)=>
+  getFloorOrder(a.floor)-getFloorOrder(b.floor)||
+  a.room_number.localeCompare(b.room_number,undefined,{numeric:true,sensitivity:'base'}),
+ )
+ for(const unit of floorSortedUnits){
+  const key=getFloorKey(unit.floor)
+  if(seenFloors.has(key))continue
+  seenFloors.add(key)
+  onePerFloor.push(unit)
+ }
  const breakfastCount=complimentaryBreakfastCount(room.name)
 
  return <div className="container-w w-full min-w-0 max-w-7xl overflow-x-clip px-4 sm:px-6 md:px-10 py-8">
@@ -65,9 +102,7 @@ const [mobileRoomIndex, setMobileRoomIndex] = useState(0);
   {(() => {
     const filteredUnits = liveUnits;
 
-    const visibleUnits = showAllRooms
-      ? filteredUnits
-      : filteredUnits.slice(0, 3);
+    const visibleUnits = showAllRooms ? filteredUnits : onePerFloor;
 
     return (
       <>
@@ -134,7 +169,7 @@ const [mobileRoomIndex, setMobileRoomIndex] = useState(0);
                             </h3>
 
                             <p className="text-xs text-navy-400 mt-1 truncate">
-                              {u.name || room.name} · Floor {u.floor || '—'}
+                              {u.name || room.name} · {formatFloor(u.floor)}
                             </p>
                           </div>
 
@@ -244,7 +279,7 @@ const [mobileRoomIndex, setMobileRoomIndex] = useState(0);
                           </h3>
 
                           <p className="text-xs text-navy-400 mt-1 truncate">
-                            {u.name || room.name} · Floor {u.floor || '—'}
+                            {u.name || room.name} · {formatFloor(u.floor)}
                           </p>
                         </div>
 
@@ -296,7 +331,7 @@ const [mobileRoomIndex, setMobileRoomIndex] = useState(0);
           </div>
         )}
 
-        {filteredUnits.length > 3 && (
+        {filteredUnits.length > onePerFloor.length && (
           <div className="flex justify-center mt-6">
             <button
               type="button"
