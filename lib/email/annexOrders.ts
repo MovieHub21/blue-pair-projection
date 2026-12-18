@@ -17,19 +17,45 @@ export type AnnexOrderRecord = {
   status: AnnexOrderStatus
 }
 
+async function resolveEffectiveOutlet(
+  admin: SupabaseClient,
+  order: { outlet: string; payment_reference?: string | null },
+  items: Array<{ menu_item_id?: string | null }> | null | undefined,
+): Promise<string> {
+  const menuIds = (items ?? []).map(i => i.menu_item_id).filter(Boolean) as string[]
+  if (menuIds.length) {
+    const { data: menuRows } = await admin.from('menu_items').select('outlet').in('id', menuIds)
+    const outlets = new Set((menuRows ?? []).map((r: any) => String(r.outlet || '')))
+    if (outlets.has('Blue Pair Restaurant')) return 'hotel_restaurant'
+    if (order.outlet === 'outdoor_eatery' && outlets.has('Outdoor Bar & Eatery') && !outlets.has('Annex Outdoor Eatery')) {
+      return 'hotel_outdoor_eatery'
+    }
+  }
+  if (order.payment_reference) {
+    const { data: checkout } = await admin
+      .from('bar_order_checkouts')
+      .select('payload')
+      .eq('payment_reference', order.payment_reference)
+      .maybeSingle()
+    const source = String((checkout?.payload as any)?.source || '')
+    if (source === 'hotel_restaurant' || source === 'hotel_outdoor_eatery') return source
+  }
+  return order.outlet
+}
+
 export async function sendAnnexOrderStatusEmail(admin: SupabaseClient, orderId: string, status: string) {
   if (!CUSTOMER_EMAIL_STATUSES.has(status as AnnexOrderStatus)) return
 
   try {
     const { data: order } = await admin.from('bar_orders')
-      .select('id,reference,customer_id,outlet,delivery_label,takeout,contact_email,total,status')
+      .select('id,reference,customer_id,outlet,payment_reference,delivery_label,takeout,contact_email,total,status')
       .eq('id', orderId)
       .maybeSingle()
     if (!order) return
 
     const [{ data: customer }, { data: items }] = await Promise.all([
       admin.from('customers').select('name,email').eq('id', order.customer_id).maybeSingle(),
-      admin.from('bar_order_items').select('drink_name,quantity,line_total,item_type').eq('order_id', orderId).order('id'),
+      admin.from('bar_order_items').select('drink_name,quantity,line_total,item_type,menu_item_id').eq('order_id', orderId).order('id'),
     ])
 
     const recipient = order.takeout
@@ -37,11 +63,13 @@ export async function sendAnnexOrderStatusEmail(admin: SupabaseClient, orderId: 
       : String(customer?.email || '').trim().toLowerCase()
     if (!recipient) return
 
+    const effectiveOutlet = await resolveEffectiveOutlet(admin, order, items)
+
     const email = annexOrderStatusEmail({
       guestName: customer?.name || 'Guest',
       reference: order.reference,
       status: status as AnnexOrderStatus,
-      outlet: order.outlet,
+      outlet: effectiveOutlet,
       deliveryLabel: order.delivery_label,
       takeout: Boolean(order.takeout),
       total: Number(order.total),
@@ -69,14 +97,14 @@ export async function sendAnnexOrderStatusEmail(admin: SupabaseClient, orderId: 
 export async function sendAnnexOrderStaffEmails(admin: SupabaseClient, orderId: string) {
   try {
     const { data: order } = await admin.from('bar_orders')
-      .select('id,reference,customer_id,outlet,delivery_label,takeout,total,status,contact_email,contact_phone,delivery_address,notes')
+      .select('id,reference,customer_id,outlet,payment_reference,delivery_label,takeout,total,status,contact_email,contact_phone,delivery_address,notes')
       .eq('id', orderId)
       .maybeSingle()
     if (!order) return
 
     const [{ data: customer }, { data: items }] = await Promise.all([
       admin.from('customers').select('name,email').eq('id', order.customer_id).maybeSingle(),
-      admin.from('bar_order_items').select('drink_name,quantity,line_total,item_type').eq('order_id', orderId).order('id'),
+      admin.from('bar_order_items').select('drink_name,quantity,line_total,item_type,menu_item_id').eq('order_id', orderId).order('id'),
     ])
 
     const recipients = new Map<string, string>()
@@ -90,11 +118,13 @@ export async function sendAnnexOrderStaffEmails(admin: SupabaseClient, orderId: 
     }
     if (!recipients.size) return
 
+    const effectiveOutlet = await resolveEffectiveOutlet(admin, order, items)
+
     const email = annexOrderStaffEmail({
       guestName: customer?.name || 'Guest',
       guestEmail: customer?.email || order.contact_email || '',
       reference: order.reference,
-      outlet: order.outlet,
+      outlet: effectiveOutlet,
       deliveryLabel: order.delivery_label,
       takeout: Boolean(order.takeout),
       total: Number(order.total),

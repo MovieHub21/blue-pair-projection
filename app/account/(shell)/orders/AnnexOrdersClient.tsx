@@ -6,7 +6,7 @@ import { naira } from '../../../../lib/format'
 import { pushToast } from '../../../../components/ui/Toast'
 
 type Booking = { id: string; type: 'room' | 'short_let'; label: string; reference: string }
-type OrderItem = { id: string; drink_id?: string | null; menu_item_id?: string | null; drink_name: string; quantity: number; unit_price: number; line_total: number; item_type: string }
+type OrderItem = { id: string; drink_id?: string | null; menu_item_id?: string | null; menu_items?: { outlet?: string | null } | null; drink_name: string; quantity: number; unit_price: number; line_total: number; item_type: string }
 type Order = {
   id: string; reference: string; outlet: string; delivery_location: string; delivery_label: string; takeout: boolean
   contact_email?: string | null; contact_phone?: string | null; delivery_address?: string | null; notes?: string | null
@@ -21,7 +21,14 @@ const STATUS: Record<string,string> = {
   delivered: 'Delivered',
   cancelled: 'Cancelled',
 }
-const outletLabel = (value: string) => ({ bar:'Annex Bar', restaurant:'Annex Restaurant', grilling:'Annex Grilling', outdoor_eatery:'Outdoor Eatery' } as Record<string,string>)[value] || 'Annex Order'
+const outletLabel = (order: Order) => {
+  const itemOutlets = (order.bar_order_items ?? []).map(i => i.menu_items?.outlet).filter(Boolean)
+  if (itemOutlets.includes('Blue Pair Restaurant')) return 'Blue Pair Restaurant'
+  if (order.outlet === 'outdoor_eatery' && itemOutlets.includes('Outdoor Bar & Eatery') && !itemOutlets.includes('Annex Outdoor Eatery')) {
+    return 'Outdoor Bar & Eatery'
+  }
+  return ({ bar:'Annex Bar', restaurant:'Annex Restaurant', grilling:'Annex Grilling', outdoor_eatery:'Outdoor Eatery' } as Record<string,string>)[order.outlet] || 'Annex Order'
+}
 
 export default function AnnexOrdersClient({ activeBookings }: { activeBookings: Booking[] }) {
   const [orders, setOrders] = useState<Order[]>([])
@@ -104,7 +111,7 @@ export default function AnnexOrdersClient({ activeBookings }: { activeBookings: 
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-sm font-bold text-navy-950">{order.reference}</span>
-                    <span className="rounded-full bg-cream-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-navy-600">{outletLabel(order.outlet)}</span>
+                    <span className="rounded-full bg-cream-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-navy-600">{outletLabel(order)}</span>
                     <StatusBadge status={order.status} />
                   </div>
                   <p className="mt-2 text-xs text-navy-400">{new Date(order.created_at).toLocaleString('en-NG')}</p>

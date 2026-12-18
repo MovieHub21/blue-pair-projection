@@ -11,7 +11,7 @@ import type { AnnexActiveBooking } from '../../../lib/annexOrders'
 const HERO_IMAGE = 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=1800&q=80'
 
 const VENUES = [
-  { outlet: 'Blue Pair Restaurant', tag: 'Fine dining', blurb: 'Nigerian classics and continental favourites.', apiOutlet: 'restaurant' },
+  { outlet: 'Blue Pair Restaurant', tag: 'Fine dining', blurb: 'Nigerian classics and continental favourites.', apiOutlet: 'hotel_restaurant' },
   { outlet: 'Outdoor Bar & Eatery', tag: 'Casual & al fresco', blurb: 'Small chops, grilled favourites and cold drinks.', apiOutlet: 'outdoor_eatery' },
 ] as const
 
@@ -31,6 +31,7 @@ export default function DiningClient({ menuItems, activeBookings = [] }: { menuI
   const [contactEmail, setContactEmail] = useState('')
   const [contactPhone, setContactPhone] = useState('')
   const [deliveryAddress, setDeliveryAddress] = useState('')
+  const [servicePoint, setServicePoint] = useState('')
   const [placing, setPlacing] = useState(false)
   const [mounted, setMounted] = useState(false)
   const [orderMessage, setOrderMessage] = useState('')
@@ -114,14 +115,20 @@ export default function DiningClient({ menuItems, activeBookings = [] }: { menuI
       return setOrderMessage('Select the current booking for that delivery location.')
     if ((location === 'room' || location === 'short_let') && !activeBookings.some(b => b.id === bookingId))
       return setOrderMessage('Select one of your active bookings for delivery.')
+    if (!takeout && (location === 'outdoor_eatery' || location === 'vip_lounge') && !servicePoint.trim())
+      return setOrderMessage('Enter your table number or exact location so the team can find you.')
     setPlacing(true)
     setOrderMessage('')
+    const hasMainRestaurantItem = cart.some(x => x.venue === 'Blue Pair Restaurant' || venueItems['Blue Pair Restaurant'].some(item => item.id === x.id))
+    const resolvedApiOutlet = hasMainRestaurantItem
+      ? 'hotel_restaurant'
+      : VENUES.find(v => v.outlet === outlet)?.apiOutlet || 'hotel_restaurant'
     try {
       const response = await fetch('/api/bar/orders/initialize', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          outlet: 'restaurant',
+          outlet: resolvedApiOutlet,
           items: cart.map(x => ({ id: x.id, name: x.name, quantity: x.quantity })),
           location,
           bookingId: bookingId || null,
@@ -130,6 +137,7 @@ export default function DiningClient({ menuItems, activeBookings = [] }: { menuI
           contactEmail,
           contactPhone,
           deliveryAddress,
+          servicePoint,
         }),
       })
       const result = await response.json()
@@ -405,6 +413,7 @@ export default function DiningClient({ menuItems, activeBookings = [] }: { menuI
                           if (checked) {
                             setLocation('')
                             setBookingId('')
+                            setServicePoint('')
                           }
                         }}
                         className="h-4 w-4 accent-[#d7b66a]"
@@ -416,6 +425,17 @@ export default function DiningClient({ menuItems, activeBookings = [] }: { menuI
                         </span>
                       </span>
                     </label>
+
+                    {/* Table / exact location for venue service */}
+                    {!takeout && (location === 'outdoor_eatery' || location === 'vip_lounge') && (
+                      <input
+                        type="text"
+                        value={servicePoint}
+                        onChange={e => setServicePoint(e.target.value)}
+                        placeholder={location === 'vip_lounge' ? 'VIP Lounge table or seat *' : 'Table number or exact location *'}
+                        className="mt-2.5 w-full rounded-xl border border-white/10 bg-white/[.03] p-3 text-sm text-white outline-none placeholder:text-white/25 md:mt-3 md:p-4"
+                      />
+                    )}
 
                     {/* Active bookings */}
                     {(location === 'room' || location === 'short_let') && (
@@ -503,6 +523,7 @@ export default function DiningClient({ menuItems, activeBookings = [] }: { menuI
                         !cart.length ||
                         placing ||
                         (!takeout && !location) ||
+                        (!takeout && (location === 'outdoor_eatery' || location === 'vip_lounge') && !servicePoint.trim()) ||
                         (takeout && (!contactEmail.trim() || !contactPhone.trim() || !deliveryAddress.trim())) ||
                         ((location === 'room' || location === 'short_let') && !activeBookings.some(b => b.id === bookingId))
                       }

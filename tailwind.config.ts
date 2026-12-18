@@ -11,8 +11,9 @@ const config: Config = {
         ink: '#12172A'
       },
       fontFamily: {
-        display: ['"Playfair Display"', 'serif'],
-        body: ['Inter', 'sans-serif'],
+        display: ['Montserrat', 'sans-serif'],
+        body: ['Montserrat', 'sans-serif'],
+        sans: ['Montserrat', 'sans-serif'],
       },
       boxShadow: {
         card: '0 1px 2px rgba(6,11,23,.05), 0 18px 40px -18px rgba(6,11,23,.35)',

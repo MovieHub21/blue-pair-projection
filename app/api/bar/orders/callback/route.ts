@@ -18,7 +18,8 @@ export async function GET(request: Request) {
   try {
     const result = await settleAnnexCheckout(createSupabaseAdminClient(), secret, reference)
     if (result.ok) {
-      return NextResponse.redirect(`${base}/annex/order/success?reference=${encodeURIComponent(result.orderReference)}`)
+      const sourceParam = result.orderSource && result.orderSource !== 'annex' ? `&source=${encodeURIComponent(result.orderSource)}` : ''
+      return NextResponse.redirect(`${base}/annex/order/success?reference=${encodeURIComponent(result.orderReference)}${sourceParam}`)
     }
 
     if (result.ok === false) {

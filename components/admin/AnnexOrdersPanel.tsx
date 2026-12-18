@@ -26,6 +26,7 @@ type BarOrder = {
     drink_name: string
     quantity: number
     line_total: number
+    menu_items?: { outlet?: string | null } | null
   }>
 }
 
@@ -39,7 +40,14 @@ const STATUSES = [
 ] as const
 
 const statusLabel = (status: string) => STATUSES.find(item => item.value === status)?.label || status.replaceAll('_', ' ')
-const outletLabel = (outlet?: string | null) => ({ bar: 'Annex Bar', restaurant: 'Annex Restaurant', grilling: 'Annex Grilling', outdoor_eatery: 'Outdoor Eatery' } as Record<string,string>)[outlet || ''] || 'Annex Order'
+const outletLabel = (order: BarOrder) => {
+  const itemOutlets = (order.bar_order_items ?? []).map(i => i.menu_items?.outlet).filter(Boolean)
+  if (itemOutlets.includes('Blue Pair Restaurant')) return 'Blue Pair Restaurant'
+  if (order.outlet === 'outdoor_eatery' && itemOutlets.includes('Outdoor Bar & Eatery') && !itemOutlets.includes('Annex Outdoor Eatery')) {
+    return 'Outdoor Bar & Eatery'
+  }
+  return ({ bar: 'Annex Bar', restaurant: 'Annex Restaurant', grilling: 'Annex Grilling', outdoor_eatery: 'Outdoor Eatery' } as Record<string,string>)[order.outlet || ''] || 'Annex Order'
+}
 const naira = (value: unknown) => '₦' + Number(value || 0).toLocaleString('en-NG')
 
 function statusClass(status: string) {
@@ -184,7 +192,7 @@ export default function AnnexOrdersPanel({
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <div className="flex min-w-0 flex-wrap items-center gap-2"><span className="font-mono text-sm font-bold text-navy-950">{order.reference}</span><span className="rounded-full bg-cream-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-navy-500">{outletLabel(order.outlet)}</span></div>
+                        <div className="flex min-w-0 flex-wrap items-center gap-2"><span className="font-mono text-sm font-bold text-navy-950">{order.reference}</span><span className="rounded-full bg-cream-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-navy-500">{outletLabel(order)}</span></div>
                         <span className={'rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ' + statusClass(order.status)}>
                           {statusLabel(order.status)}
                         </span>

@@ -18,7 +18,12 @@ function money(value: number) {
 function layout(title: string, body: string) {
   return `<!doctype html>
     <html>
-      <body style="margin:0;background:#f6f3ec;font-family:Arial,sans-serif;color:#101a35">
+      <head>
+        <meta charset="utf-8" />
+        <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet" />
+        <style>@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap');body,table,td,p,h1,h2,h3,a{font-family:'Montserrat',Arial,sans-serif;}</style>
+      </head>
+      <body style="margin:0;background:#f6f3ec;font-family:'Montserrat',Arial,sans-serif;color:#101a35">
         <div style="max-width:620px;margin:32px auto;background:#fff;border:1px solid #e8e3d8">
           <div style="background:#0b1633;padding:28px 32px;color:#fff">
             <h1 style="margin:0;font-size:25px;font-weight:600">${escapeHtml(title)}</h1>
@@ -502,8 +507,10 @@ type AnnexOrderItem = {
 const OUTLET_LABELS: Record<string, string> = {
   bar: 'Annex Bar',
   restaurant: 'Annex Restaurant',
+  hotel_restaurant: 'Blue Pair Restaurant',
   grilling: 'Annex Grilling',
   outdoor_eatery: 'Outdoor Eatery',
+  hotel_outdoor_eatery: 'Outdoor Bar & Eatery',
 }
 
 function outletLabel(outlet: string) {
@@ -589,7 +596,7 @@ export function annexOrderStatusEmail(input: {
   const itemText = input.items.map(item => `${item.quantity} × ${item.name} — ${money(item.lineTotal)}`).join('\n')
 
   return {
-    subject: `${current.subject} — ${input.reference} | `,
+    subject: `${current.subject} — ${input.reference} | ${outletName}`,
     text: [
       `Hello ${input.guestName || 'Guest'},`,
       '',
@@ -651,10 +658,14 @@ export function annexOrderStaffEmail(input: {
     </div>
   `
 
+  const isMainRestaurant = input.outlet === 'hotel_restaurant' || input.outlet === 'hotel_outdoor_eatery'
+  const deskLabel = isMainRestaurant ? 'restaurant order desk' : 'Annex order desk'
+  const orderKind = isMainRestaurant ? 'Restaurant order' : 'Annex order'
+
   return {
-    subject: `New Annex order — ${input.reference} | ${outletName}`,
+    subject: `New ${orderKind} — ${input.reference} | ${outletName}`,
     text: [
-      'New paid Annex order',
+      `New paid ${orderKind}`,
       '',
       `Reference: ${input.reference}`,
       `Outlet: ${outletName}`,
@@ -670,9 +681,9 @@ export function annexOrderStaffEmail(input: {
       `Total paid: ${money(input.total)}`,
       `Notes: ${input.notes || '—'}`,
     ].join('\n'),
-    html: layout('New Annex order', `
+    html: layout(`New ${orderKind}`, `
       <p style="font-size:16px"><strong>New paid order received.</strong></p>
-      <p style="color:#566079;line-height:1.7">A guest has placed a new order that needs attention in the Annex order desk.</p>
+      <p style="color:#566079;line-height:1.7">A guest has placed a new order that needs attention in the ${deskLabel}.</p>
       ${detailsHtml}
     `),
   }

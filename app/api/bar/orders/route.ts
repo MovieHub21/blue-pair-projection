@@ -24,7 +24,7 @@ export async function GET() {
     const { admin, customer } = await getCustomer(user.id)
     if (!customer) return NextResponse.json({ orders: [] })
     const { data: orders, error } = await admin.from('bar_orders')
-      .select('*,bar_order_items(*),customers(name,email)')
+      .select('*,bar_order_items(*,menu_items(outlet)),customers(name,email)')
       .eq('customer_id', customer.id)
       .order('created_at', { ascending: false })
     if (error) throw error

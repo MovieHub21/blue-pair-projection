@@ -53,6 +53,8 @@ export async function POST(request: Request) {
 
     let hasDrink = false
     let hasFood = false
+    let hasMainRestaurantFood = false
+    let hasAnnexFood = false
 
     for (const requested of requestedItems) {
       const id = String(requested.id || '')
@@ -66,7 +68,11 @@ export async function POST(request: Request) {
       const unitPrice = Number(item.price)
       const lineTotal = unitPrice * quantity
       if (drink) hasDrink = true
-      if (food) hasFood = true
+      if (food) {
+        hasFood = true
+        if (food.outlet === 'Blue Pair Restaurant') hasMainRestaurantFood = true
+        if (food.outlet === 'Annex Restaurant' || food.outlet === 'Annex Grilling' || food.outlet === 'Annex Outdoor Eatery') hasAnnexFood = true
+      }
       normalized.push({
         id: item.id,
         itemType: drink ? 'drink' : 'food',
@@ -83,6 +89,13 @@ export async function POST(request: Request) {
     else if (outlet === 'grilling') dbOutlet = 'grilling'
     else if (outlet === 'outdoor_eatery') dbOutlet = 'outdoor_eatery'
     else dbOutlet = 'restaurant'
+
+    const orderSource =
+      outlet === 'hotel_restaurant' || outlet === 'dining' || (dbOutlet === 'restaurant' && hasMainRestaurantFood && !hasAnnexFood)
+        ? 'hotel_restaurant'
+        : dbOutlet === 'outdoor_eatery' && !hasAnnexFood
+          ? 'hotel_outdoor_eatery'
+          : 'annex'
 
     let resolvedBookingId: string | null = null
     let deliveryLabel = takeout ? 'Takeaway / Delivery' : location === 'bar' ? 'Annex Bar' : location === 'outdoor_eatery' ? 'Outdoor Eatery' : location === 'vip_lounge' ? 'VIP Lounge' : ''
@@ -106,7 +119,7 @@ export async function POST(request: Request) {
     }
 
     const checkoutReference = 'ANXPAY-' + Date.now() + '-' + Math.random().toString(36).slice(2,8).toUpperCase()
-    const payload = { items: normalized, outlet: dbOutlet, location: takeout ? 'outdoor_eatery' : location, bookingId: resolvedBookingId, takeout, deliveryLabel, notes, servicePoint, contactEmail, contactPhone, deliveryAddress }
+    const payload = { items: normalized, outlet: dbOutlet, source: orderSource, location: takeout ? 'outdoor_eatery' : location, bookingId: resolvedBookingId, takeout, deliveryLabel, notes, servicePoint, contactEmail, contactPhone, deliveryAddress }
     const { error: checkoutError } = await admin.from('bar_order_checkouts').insert({
       id: 'aoc_' + Date.now() + '_' + Math.random().toString(36).slice(2,8),
       customer_id: customer.id,
@@ -133,7 +146,7 @@ export async function POST(request: Request) {
         currency: 'NGN',
         reference: checkoutReference,
         callback_url: callbackUrl,
-        metadata: { source: 'annex_order', outlet, checkout_reference: checkoutReference, customer_id: customer.id, user_id: user.id },
+        metadata: { source: orderSource === 'annex' ? 'annex_order' : 'restaurant_order', outlet, order_source: orderSource, checkout_reference: checkoutReference, customer_id: customer.id, user_id: user.id },
       }),
       cache: 'no-store',
     })

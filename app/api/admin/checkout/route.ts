@@ -102,7 +102,7 @@ export async function POST(request: Request) {
     const recipients = (await resolveDepartmentStaff(db, 'housekeeping')).map(member => member.email).filter(Boolean)
     const staffEmail = {
       subject: `Guest checkout — Room ${room?.room_number || '—'} requires cleaning`,
-      html: `<div style="font-family:Arial,sans-serif"><h2>Guest checkout</h2><p>Room <strong>${room?.room_number || '—'}</strong> has checked out and is now marked <strong>Cleaning Required</strong> for ${date}.</p><p>Guest: ${customer?.name || 'Guest'}</p><p>Booking: ${booking.reference}</p></div>`,
+      html: `<div style="font-family:'Montserrat',Arial,sans-serif"><h2>Guest checkout</h2><p>Room <strong>${room?.room_number || '—'}</strong> has checked out and is now marked <strong>Cleaning Required</strong> for ${date}.</p><p>Guest: ${customer?.name || 'Guest'}</p><p>Booking: ${booking.reference}</p></div>`,
       text: `Guest checkout. Room ${room?.room_number || '—'} requires cleaning on ${date}. Guest: ${customer?.name || 'Guest'}. Booking: ${booking.reference}.`,
     }
     const queuedStaffEmails = await Promise.all(recipients.map(async to => {

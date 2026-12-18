@@ -4,7 +4,7 @@ import { sendAnnexOrderStaffEmails, sendAnnexOrderStatusEmail } from '../email/a
 import { verifyPaystackTransaction } from './settleBooking'
 
 export type AnnexSettlementResult =
-  | { ok: true; state: 'settled' | 'already_settled'; orderId: string; orderReference: string }
+  | { ok: true; state: 'settled' | 'already_settled'; orderId: string; orderReference: string; orderSource?: string }
   | { ok: false; reason: 'not_found' | 'not_success' | 'verify_unavailable' | 'currency_mismatch' | 'amount_mismatch' | 'reference_mismatch' | 'cancelled' | 'database_error'; transient: boolean }
 
 function idPart() { return `${Date.now()}_${Math.random().toString(36).slice(2, 9)}` }
@@ -51,21 +51,25 @@ export async function settleAnnexCheckout(admin: SupabaseClient, secret: string,
     }
 
     const settledOrderId = String(settlement.order_id)
+    const orderSource = String(payload.source || 'annex')
+    const isMainRestaurant = orderSource === 'hotel_restaurant' || orderSource === 'hotel_outdoor_eatery'
     if (settlement.created === true) {
       try {
         await sendAnnexOrderStatusEmail(admin, settledOrderId, 'pending')
         await sendAnnexOrderStaffEmails(admin, settledOrderId)
         const outlet = String(payload.outlet || 'bar')
         await notifyStaff(admin, {
-          audiences: [
-            { department: 'annex', href: '/admin/annex' },
-            { department: 'restaurant', href: '/admin/annex' },
-            { department: 'bar', href: '/admin/annex' },
-          ],
+          audiences: isMainRestaurant
+            ? [{ department: 'restaurant', href: '/admin/annex' }]
+            : [
+                { department: 'annex', href: '/admin/annex' },
+                { department: 'restaurant', href: '/admin/annex' },
+                { department: 'bar', href: '/admin/annex' },
+              ],
           type: 'annex_order',
-          title: `New Annex order — ${orderReference}`,
-          body: `${payload.deliveryLabel || 'Annex'} · ₦${Number(checkout.total).toLocaleString('en-NG')} · paid`,
-          metadata: { annex_order_id: settledOrderId, reference: orderReference, outlet },
+          title: `${isMainRestaurant ? 'New Restaurant order' : 'New Annex order'} — ${orderReference}`,
+          body: `${payload.deliveryLabel || (isMainRestaurant ? 'Restaurant' : 'Annex')} · ₦${Number(checkout.total).toLocaleString('en-NG')} · paid`,
+          metadata: { annex_order_id: settledOrderId, reference: orderReference, outlet, source: orderSource },
           includeManagement: true,
           dedupeKey: `annex_order_paid:${orderReference}`,
         })
@@ -75,7 +79,7 @@ export async function settleAnnexCheckout(admin: SupabaseClient, secret: string,
       }
     }
 
-    return { ok: true, state: settlement.created === true ? 'settled' : 'already_settled', orderId: settledOrderId, orderReference: String(settlement.order_reference) }
+    return { ok: true, state: settlement.created === true ? 'settled' : 'already_settled', orderId: settledOrderId, orderReference: String(settlement.order_reference), orderSource }
   } catch (error) {
     console.error('[annex-payment] unexpected settlement error', error)
     return { ok: false, reason: 'database_error', transient: true }

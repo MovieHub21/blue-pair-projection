@@ -117,7 +117,18 @@ export async function PATCH(request: Request) {
         const { data } = await admin.from('drinks').select('id,name,price,available,bar').in('id', ids).eq('bar','Annex Bar')
         catalogue = data ?? []
       } else {
-        const outletName = order.outlet === 'restaurant' ? 'Annex Restaurant' : order.outlet === 'grilling' ? 'Annex Grilling' : 'Outdoor Bar & Eatery'
+        const { data: existingItems } = await admin
+          .from('bar_order_items')
+          .select('menu_item_id, menu_items(outlet)')
+          .eq('order_id', order.id)
+        const existingOutlets = new Set((existingItems ?? []).map((i: any) => i.menu_items?.outlet).filter(Boolean))
+        const outletName = existingOutlets.has('Blue Pair Restaurant')
+          ? 'Blue Pair Restaurant'
+          : order.outlet === 'restaurant'
+            ? 'Annex Restaurant'
+            : order.outlet === 'grilling'
+              ? 'Annex Grilling'
+              : 'Outdoor Bar & Eatery'
         const { data } = await admin.from('menu_items').select('id,name,price,available,outlet').in('id', ids).eq('outlet', outletName)
         catalogue = data ?? []
       }

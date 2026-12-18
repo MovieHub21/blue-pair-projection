@@ -130,7 +130,7 @@ export default function AnnexManagement() {
       supabase.from('drinks').select('*').eq('bar', 'Annex Bar').order('name'),
       supabase.from('short_lets').select('*').order('price'),
       supabase.from('bookings').select('id,reference,customer_id,short_let_id,check_in,check_out,amount,payment_status,status,customers(name,email)').not('short_let_id', 'is', null).order('created_at', { ascending: false }),
-      supabase.from('bar_orders').select('*, bar_order_items(*), customers(name,email)').order('created_at', { ascending: false }),
+      supabase.from('bar_orders').select('*, bar_order_items(*, menu_items(outlet)), customers(name,email)').order('created_at', { ascending: false }),
     ])
     if (a.data) setAmenities(a.data.map(mapAmenity))
     if (m.data) setMenuItems(m.data.map(mapMenuItem))

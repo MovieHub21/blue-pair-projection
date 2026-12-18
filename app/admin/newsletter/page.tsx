@@ -85,12 +85,12 @@ function makeEmailHtml(design: Design, fields: { heading: string; intro: string;
   const button = fields.buttonText.trim() && safeUrl(fields.buttonUrl)
     ? `<p style="text-align:${align};margin:28px 0"><a href="${escapeHtml(safeUrl(fields.buttonUrl))}" style="display:inline-block;padding:13px 24px;background:${design.buttonColor};color:${design.buttonTextColor};text-decoration:none;border-radius:7px;font-weight:bold">${escapeHtml(fields.buttonText)}</a></p>`
     : ''
-  return `<div style="margin:0;padding:28px 12px;background:${design.backgroundColor};font-family:Arial,Helvetica,sans-serif;color:${design.textColor}">
+  return `<div style="margin:0;padding:28px 12px;background:${design.backgroundColor};font-family:'Montserrat',Arial,Helvetica,sans-serif;color:${design.textColor}">
     <div style="max-width:640px;margin:0 auto;background:${design.cardColor};border-radius:14px;overflow:hidden">
       ${design.showHeader ? `<div style="background:${design.headerColor};color:${design.accentColor};padding:22px 28px;font-size:12px;font-weight:bold;letter-spacing:2px;text-align:${align}">${escapeHtml(design.headerText)}</div>` : ''}
       <div style="padding:32px 28px;text-align:${align}">
         ${image}
-        <h1 style="font-family:Georgia,serif;font-size:28px;line-height:1.25;margin:0 0 16px;color:${design.textColor}">${escapeHtml(fields.heading)}</h1>
+        <h1 style="font-family:'Montserrat',Arial,Helvetica,sans-serif;font-size:28px;line-height:1.25;margin:0 0 16px;color:${design.textColor}">${escapeHtml(fields.heading)}</h1>
         ${fields.intro.trim() ? `<p style="font-size:17px;line-height:1.6;margin:0 0 20px">${escapeHtml(fields.intro)}</p>` : ''}
         ${paragraphs}
         ${button}

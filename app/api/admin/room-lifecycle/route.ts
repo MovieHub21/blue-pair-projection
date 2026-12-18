@@ -89,7 +89,7 @@ export async function POST(request: Request) {
       if (String(requestRow.type).toLowerCase() === 'maintenance') {
         const room = escapeHtml(requestRow.room || '—'), guest = escapeHtml(requestRow.guest_name || 'Guest'), message = escapeHtml(requestRow.message || 'No additional details.')
         await ensureMaintenanceRequestTicket(admin, requestRow)
-        const count = await sendToDepartment('maintenance', `Maintenance request — Room ${requestRow.room || '—'}`, `<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#0a1229"><h2>New maintenance request</h2><p><strong>Room:</strong> ${room}</p><p><strong>Guest:</strong> ${guest}</p><p><strong>Details:</strong><br>${message}</p><p><strong>Booking:</strong> ${escapeHtml(requestRow.booking_ref || '—')}</p></div>`, `New maintenance request. Room: ${requestRow.room || '—'}. Guest: ${requestRow.guest_name || 'Guest'}. Details: ${requestRow.message || 'No additional details.'}`, `maintenance-guest-request:${requestRow.id}`)
+        const count = await sendToDepartment('maintenance', `Maintenance request — Room ${requestRow.room || '—'}`, `<div style="font-family:'Montserrat',Arial,sans-serif;max-width:620px;margin:auto;color:#0a1229"><h2>New maintenance request</h2><p><strong>Room:</strong> ${room}</p><p><strong>Guest:</strong> ${guest}</p><p><strong>Details:</strong><br>${message}</p><p><strong>Booking:</strong> ${escapeHtml(requestRow.booking_ref || '—')}</p></div>`, `New maintenance request. Room: ${requestRow.room || '—'}. Guest: ${requestRow.guest_name || 'Guest'}. Details: ${requestRow.message || 'No additional details.'}`, `maintenance-guest-request:${requestRow.id}`)
         return NextResponse.json({ ok: true, notified: count })
       }
       await notifyGuestRequest(admin, { requestId: requestRow.id, type: requestRow.type, room: requestRow.room, guestName: requestRow.guest_name, message: requestRow.message })
@@ -102,7 +102,7 @@ export async function POST(request: Request) {
       if (String(requestRow.type).toLowerCase() !== 'maintenance') return NextResponse.json({ ok: true, notified: 0 })
       const room = escapeHtml(requestRow.room || '—'), guest = escapeHtml(requestRow.guest_name || 'Guest'), message = escapeHtml(requestRow.message || 'No additional details.')
       await ensureMaintenanceRequestTicket(admin, requestRow)
-      const count = await sendToDepartment('maintenance', `Maintenance request — Room ${requestRow.room || '—'}`, `<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#0a1229"><h2>New maintenance request</h2><p><strong>Room:</strong> ${room}</p><p><strong>Guest:</strong> ${guest}</p><p><strong>Details:</strong><br>${message}</p><p><strong>Booking:</strong> ${escapeHtml(requestRow.booking_ref || '—')}</p></div>`, `New maintenance request. Room: ${requestRow.room || '—'}. Guest: ${requestRow.guest_name || 'Guest'}. Details: ${requestRow.message || 'No additional details.'}. Booking: ${requestRow.booking_ref || '—'}.`, `maintenance-guest-request:${requestRow.id}`)
+      const count = await sendToDepartment('maintenance', `Maintenance request — Room ${requestRow.room || '—'}`, `<div style="font-family:'Montserrat',Arial,sans-serif;max-width:620px;margin:auto;color:#0a1229"><h2>New maintenance request</h2><p><strong>Room:</strong> ${room}</p><p><strong>Guest:</strong> ${guest}</p><p><strong>Details:</strong><br>${message}</p><p><strong>Booking:</strong> ${escapeHtml(requestRow.booking_ref || '—')}</p></div>`, `New maintenance request. Room: ${requestRow.room || '—'}. Guest: ${requestRow.guest_name || 'Guest'}. Details: ${requestRow.message || 'No additional details.'}. Booking: ${requestRow.booking_ref || '—'}.`, `maintenance-guest-request:${requestRow.id}`)
       return NextResponse.json({ ok: true, notified: count })
     }
     const user = await requireStaff(); if (!user) return NextResponse.json({ error: 'Not allowed.' }, { status: 403 })
@@ -120,7 +120,7 @@ export async function POST(request: Request) {
           const roomType = (await admin.from('room_types').select('name').eq('id', room.room_type_id).maybeSingle()).data
           const { data: task, error: taskError } = await admin.from('housekeeping_tasks').insert({ id: `hk_${crypto.randomUUID()}`, room: room.room_number, room_type: roomType?.name || '', checkout_time: new Date().toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' }), priority: 'High', assigned_to: 'Unassigned', status: 'pending', notes: 'Room manually marked for cleaning.', room_id: room.id }).select('id').maybeSingle()
           if (taskError) throw taskError
-          if (task) notified = await sendToDepartment('housekeeping', `Room ${room.room_number} requires housekeeping`, `<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#0a1229"><h2>New housekeeping task</h2><p>Room <strong>${escapeHtml(room.room_number)}</strong> is waiting for a cleaner.</p></div>`, `Room ${room.room_number} is waiting for housekeeping.`, `housekeeping-task:${task.id}`)
+          if (task) notified = await sendToDepartment('housekeeping', `Room ${room.room_number} requires housekeeping`, `<div style="font-family:'Montserrat',Arial,sans-serif;max-width:620px;margin:auto;color:#0a1229"><h2>New housekeeping task</h2><p>Room <strong>${escapeHtml(room.room_number)}</strong> is waiting for a cleaner.</p></div>`, `Room ${room.room_number} is waiting for housekeeping.`, `housekeeping-task:${task.id}`)
         }
       }
       if (body.status === 'maintenance') {
@@ -131,7 +131,7 @@ export async function POST(request: Request) {
           if (created.error) throw created.error
           ticket = created.data
         }
-        if (ticket) notified = await sendToDepartment('maintenance', `Maintenance required — Room ${room.room_number}`, `<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#0a1229"><h2>New maintenance task</h2><p>Room <strong>${escapeHtml(room.room_number)}</strong> has been marked for maintenance. A technician can accept it or reception can assign it.</p></div>`, `Room ${room.room_number} has been marked for maintenance. A technician can accept it or reception can assign it.`, `maintenance-task:${ticket.id}`)
+        if (ticket) notified = await sendToDepartment('maintenance', `Maintenance required — Room ${room.room_number}`, `<div style="font-family:'Montserrat',Arial,sans-serif;max-width:620px;margin:auto;color:#0a1229"><h2>New maintenance task</h2><p>Room <strong>${escapeHtml(room.room_number)}</strong> has been marked for maintenance. A technician can accept it or reception can assign it.</p></div>`, `Room ${room.room_number} has been marked for maintenance. A technician can accept it or reception can assign it.`, `maintenance-task:${ticket.id}`)
       }
       if (body.status === 'available') return NextResponse.json({ ok: true, status: body.status, notified, reservationsReady: previousStatus !== 'available' ? await notifyReadyReservations(admin, room.id) : 0 })
       return NextResponse.json({ ok: true, status: body.status, notified })
@@ -145,7 +145,7 @@ export async function POST(request: Request) {
     await admin.from('rooms').update({ status: 'cleaning_required' }).eq('id', booking.room_id)
     const room = (await admin.from('rooms').select('room_number').eq('id', booking.room_id).maybeSingle()).data
     const customer = (await admin.from('customers').select('name').eq('id', booking.customer_id).maybeSingle()).data
-    const notified = await sendToDepartment('housekeeping', `Guest checkout — Room ${room?.room_number || '—'} requires cleaning`, `<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#0a1229"><h2>Guest checkout</h2><p>Room <strong>${escapeHtml(room?.room_number || '—')}</strong> has just been checked out.</p><p><strong>Guest:</strong> ${escapeHtml(customer?.name || 'Guest')}</p><p>The room is now waiting for a cleaner.</p></div>`, `Guest checkout. Room ${room?.room_number || '—'} requires cleaning. Guest: ${customer?.name || 'Guest'}. Booking: ${booking.reference}.`, `housekeeping-checkout:${booking.id}`)
+    const notified = await sendToDepartment('housekeeping', `Guest checkout — Room ${room?.room_number || '—'} requires cleaning`, `<div style="font-family:'Montserrat',Arial,sans-serif;max-width:620px;margin:auto;color:#0a1229"><h2>Guest checkout</h2><p>Room <strong>${escapeHtml(room?.room_number || '—')}</strong> has just been checked out.</p><p><strong>Guest:</strong> ${escapeHtml(customer?.name || 'Guest')}</p><p>The room is now waiting for a cleaner.</p></div>`, `Guest checkout. Room ${room?.room_number || '—'} requires cleaning. Guest: ${customer?.name || 'Guest'}. Booking: ${booking.reference}.`, `housekeeping-checkout:${booking.id}`)
     return NextResponse.json({ ok: true, notified })
   } catch (error: any) {
     console.error('[room-lifecycle]', error)
